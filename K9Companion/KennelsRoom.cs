@@ -21,10 +21,15 @@ namespace K9Companion
         // Built while you're in the hideout, or rebuilt on a visit: the kennels move in.
         private static void Ready(ExtensionRoom room)
         {
-            if (room?.Spot?.Id != SpotId) return;
-            Plugin.Log.LogInfo("The K9 kennels room is ready: the dogs' kennels move in.");
-            KennelResidents.Rehome();
-            Plugin.HideoutDog?.KennelsRoomReady();
+            // Called from Hideout Extensions as it builds the room: a failure here mustn't stop it.
+            try
+            {
+                if (room?.Spot?.Id != SpotId) return;
+                Plugin.Log.LogInfo("The K9 kennels room is ready: the dogs' kennels move in.");
+                KennelResidents.Rehome();
+                Plugin.HideoutDog?.KennelsRoomReady();
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Moving the kennels into the K9 kennels room: " + e); }
         }
 
         /// <summary>The room in the hideout scene right now, or null (not built, or not in the hideout).</summary>

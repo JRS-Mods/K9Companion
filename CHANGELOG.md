@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.2
+
+Install over 1.5.1 (client and server). With Fika, everyone updates, as the version is the same throughout.
+
+### Fixed
+
+- **After a raid, the hideout's bunk bed, ladder, tyre and box came back over the kennel**, until the hideout dog was made again. Only the hideout's dog puts them back now.
+- **After your first raid, the food and water bowls, "Feed dog" and the vet kit stopped working at home** until a restart. The hideout dog takes them back when you come home.
+- **Your other dogs' kennels could stop appearing for the rest of the session** if placing one of them went wrong; it gives up on that one after a minute and carries on.
+- **The dog camera could leave your shadows off or your own head showing** for the rest of the session if drawing it hit an error. Your settings always go back now.
+- **A late reply to switching, giving back or adopting a dog could cover the GEAR tab** with the DOG panel, hiding your equipment.
+- **K9 save files are written straight to disk** before they replace the old one, so a crash or power cut can't leave an empty file and lose your dogs. A needs file that's briefly locked (a backup or virus scanner) no longer resets the dog's hunger, health and kennel spot.
+- **A broken armour entry, or an odd profile, could stop every K9 request or the game from starting**; they're skipped or tidied now (server).
+- In co-op, when a player leaves, the others no longer see their dog standing frozen for a few seconds.
+- The DOG tab no longer searches your whole stash many times a second while it's open; a few small memory leaks over long sessions are gone.
+- **Stutters in the main menu before you'd been into the hideout.** Until the hideout had been on screen once, the dog and the kennel icon searched every object the game had loaded for the hideout's screen, every second or two. The game now hands the screen over when it shows the hideout, so nothing is searched.
+
 ## 1.5.1
 
 Install over 1.5.0 (client and server). With Fika, everyone updates, a headless host too, as the version is the same throughout.

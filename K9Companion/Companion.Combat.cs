@@ -651,14 +651,15 @@ namespace K9Companion
             return null;
         }
 
+        private readonly NavMeshPath reachPath = new NavMeshPath();
         private bool Reachable(Vector3 point)
         {
             if (WalkingWithoutNavmesh) return HideoutRoute(dog.transform.position, point, out _);
             if (NavMesh.SamplePosition(dog.transform.position, out NavMeshHit from, 1.5f, NavMesh.AllAreas) &&
                 NavMesh.SamplePosition(point, out NavMeshHit to, 2f, NavMesh.AllAreas))
             {
-                var test = new NavMeshPath();
-                if (NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, test) && test.status == NavMeshPathStatus.PathComplete) return true;
+                // One path kept for these checks: several a second while scanning or fighting, each a new native object.
+                if (NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, reachPath) && reachPath.status == NavMeshPathStatus.PathComplete) return true;
             }
             // Off the navmesh (see RefreshPath): close by, over the floor itself.
             return Flat(dog.transform.position, point) < 12 && Mathf.Abs(dog.transform.position.y - point.y) < 4
@@ -1585,7 +1586,9 @@ namespace K9Companion
         public override PlayerHitInfo ApplyHit(DamageInfo damageInfo, ShotId shotID)
         {
             base.ApplyHit(damageInfo, shotID);
-            if (owner != null) owner.TakeHit(damageInfo, multiplier);
+            // Called from the game's shot handling: a problem in the dog's side of it costs the dog this hit, not the shot.
+            try { if (owner != null) owner.TakeHit(damageInfo, multiplier); }
+            catch (Exception e) { Plugin.Log.LogWarning("The dog's hit: " + e); }
             return null;
         }
     }

@@ -432,8 +432,9 @@ public sealed class K9Keeper(ISptLogger<K9Keeper> logger, ProfileHelper profiles
                              ?? (long)(status.StatusTimers?.GetValueOrDefault(QuestStatusEnum.Success) ?? 0);
             if (completed <= 0 || Now < completed + (long)K9Quests.ContractPeriod[c].TotalSeconds) continue;
             pmc.Quests!.Remove(status);
-            foreach (var key in pmc.TaskConditionCounters!.Where(kv => kv.Value.SourceId == id).Select(kv => kv.Key).ToList())
-                pmc.TaskConditionCounters!.Remove(key);
+            if (pmc.TaskConditionCounters != null)
+                foreach (var key in pmc.TaskConditionCounters.Where(kv => kv.Value.SourceId == id).Select(kv => kv.Key).ToList())
+                    pmc.TaskConditionCounters.Remove(key);
             foreach (K9Counter k in K9Quests.Counters.Where(k => k.Quest == c)) state.Ledger.Remove(k.Id);
             logger.Info($"[K9Companion] Dr. Yang's contract {id} is available again.");
         }
@@ -534,7 +535,14 @@ public static class K9Files
     public static void Write(string path, string text)
     {
         string temporary = path + ".tmp";
-        System.IO.File.WriteAllText(temporary, text);
+        // On the disk before it's swapped in: otherwise a crash or a power cut just after can leave the swapped-in file
+        // empty, which reads as a broken file and starts the dog's data over.
+        using (var stream = new System.IO.FileStream(temporary, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None))
+        {
+            byte[] bytes = new System.Text.UTF8Encoding(false).GetBytes(text);
+            stream.Write(bytes, 0, bytes.Length);
+            stream.Flush(true);
+        }
         System.IO.File.Move(temporary, path, true);
     }
 }
@@ -646,8 +654,9 @@ public sealed class K9Store(ISptLogger<K9Store> logger, FileUtil files, JsonUtil
         state.Presets = state.Presets.Take(4).Select(p => IsId(p) ? p : "").ToList();
         foreach (var key in state.Armour.Keys.ToList())
         {
-            ArmourRecord a = state.Armour[key];
-            if (!IsId(key) || !(a.Max > 0) || double.IsNaN(a.Now) || double.IsInfinity(a.Max)) { state.Armour.Remove(key); continue; }
+            ArmourRecord? a = state.Armour[key];
+            // A null entry (from a request or a hand-edited file) would otherwise stop the whole file loading.
+            if (a == null || !IsId(key) || !(a.Max > 0) || double.IsNaN(a.Now) || double.IsInfinity(a.Max)) { state.Armour.Remove(key); continue; }
             a.Max = Math.Min(a.Max, 200); a.Now = Math.Clamp(a.Now, 0, a.Max);
         }
         foreach (var key in state.Ledger.Keys.ToList()) if (state.Ledger[key] < 0) state.Ledger[key] = 0;
@@ -903,6 +912,13 @@ public sealed class NeedsKeeper(ISptLogger<NeedsKeeper> logger, ProfileHelper pr
         NeedsData data = new();
         string? path = PathFor(sessionId);
         try { if (path != null && files.FileExists(path)) data = json.Deserialize<NeedsData>(files.ReadFile(path)) ?? new NeedsData(); }
+        // Not to be read just now (held by a backup or a virus scanner): a fresh dog's needs here would be saved back over
+        // the real ones. Without "hunger" in the answer the client uses its own copy instead.
+        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+        {
+            logger.Warning($"[K9Companion] Couldn't open {path} (left as it is): {e.Message}");
+            return "{\"ok\":false}";
+        }
         catch (Exception e) { logger.Warning($"[K9Companion] Couldn't read {path}, starting fresh: {e.Message}"); }
         return json.Serialize(data.Validated(), false)!;
     }

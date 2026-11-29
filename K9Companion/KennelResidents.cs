@@ -83,7 +83,15 @@ namespace K9Companion
                 if (r == null) continue;
                 bool done = false, ok = false;
                 Plugin.Runner.StartCoroutine(r.Settle(result => { ok = result; done = true; }));
-                while (!done) { if (r == null) break; yield return null; }
+                // A settle that failed half way (an error ends a coroutine without a word to this one) would have left
+                // 'placing' set for the rest of the session, and no other dog would ever have been shown or moved.
+                float giveUp = Time.unscaledTime + 60;
+                while (!done)
+                {
+                    if (r == null) break;
+                    if (Time.unscaledTime > giveUp) { Plugin.Log.LogWarning($"{dog.Shown}'s kennel couldn't be put down: it stays away this visit."); break; }
+                    yield return null;
+                }
                 if (r != null && !ok) { UnityEngine.Object.Destroy(r.gameObject); residents[dog.Id] = null; }
                 if (!InHideout) break;
             }

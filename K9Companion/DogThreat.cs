@@ -38,6 +38,14 @@ namespace K9Companion
 
         internal static void RaidOver() { Engagers.Clear(); Layers.Clear(); }
 
+        // A raid without your dog never clears these (RaidOver runs as the dog leaves): every bot of it, gone with its raid,
+        // was kept until the next raid that had one. Only those gone are dropped, whenever a game world starts.
+        internal static void Prune()
+        {
+            Engagers.RemoveWhere(b => b == null);
+            foreach (BotOwner bot in new List<BotOwner>(Layers.Keys)) if (bot == null) Layers.Remove(bot);
+        }
+
         // Same relationship the bot's group has with the dog's owner: scavs/raiders/rogues/bosses hostile to you are hostile to it.
         // The group's own lists come first: an enemy is hostile; an ally, or a group that has you down as neutral, is not.
         // Only for someone the group hasn't sorted yet does the side the bot was made for decide (IsPlayerEnemy, which never

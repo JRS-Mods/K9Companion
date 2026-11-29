@@ -188,7 +188,14 @@ namespace K9Companion.Fika
             peers.Remove(e.Peer);
             var gone = new List<int>();
             foreach (KeyValuePair<int, NetPeer> owner in owners) if (owner.Value == e.Peer) gone.Add(owner.Key);
-            foreach (int id in gone) { owners.Remove(id); DogNet.Received(DogNote.Gone, id, null, 0, default); }
+            foreach (int id in gone)
+            {
+                owners.Remove(id);
+                DogNet.Received(DogNote.Gone, id, null, 0, default);
+                // The other players' copies of that dog go too, rather than standing frozen until they time out.
+                var note = new DogNotePacket { Note = (byte)DogNote.Gone, Owner = id };
+                Relay(ref note, DeliveryMethod.ReliableOrdered, null);
+            }
         }
 
         private void Reset()

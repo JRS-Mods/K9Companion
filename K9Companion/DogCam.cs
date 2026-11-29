@@ -157,30 +157,35 @@ namespace K9Companion
             if (main != null) { cam.cullingMask = main.cullingMask; cam.renderingPath = main.actualRenderingPath; }
             Light();
             Haze(main);
-            ShowBody(true);
-            HideLenses(true);
             ShadowQuality shadows = QualitySettings.shadows;
             float lodBias = QualitySettings.lodBias, shadowDistance = QualitySettings.shadowDistance;
             int pixelLights = QualitySettings.pixelLightCount, cascades = QualitySettings.shadowCascades;
             DogCamQuality quality = Quality;
-            // Shadows cost the most: the game's shadow maps are drawn again for every camera. Here they only reach a short
-            // way (where a bodycam's eye notices them) with fewer cascades; on Low there are none.
-            if (quality == DogCamQuality.Low) { QualitySettings.shadows = ShadowQuality.Disable; QualitySettings.lodBias = lodBias * .5f; QualitySettings.pixelLightCount = Mathf.Min(pixelLights, 2); }
-            else
+            // Everything changed for the feed's frame is put back even if a step fails on the way to the render: a failure
+            // before it used to leave your own view without shadows (or with your head drawn) for the rest of the session.
+            try
             {
-                bool high = quality == DogCamQuality.High;
-                QualitySettings.shadowDistance = Mathf.Min(shadowDistance, high ? 35 : 20);
-                QualitySettings.shadowCascades = Mathf.Min(cascades, high ? 2 : 1);
-                QualitySettings.lodBias = lodBias;
-                QualitySettings.pixelLightCount = Mathf.Min(pixelLights, high ? 6 : 3);
+                ShowBody(true);
+                HideLenses(true);
+                // Shadows cost the most: the game's shadow maps are drawn again for every camera. Here they only reach a short
+                // way (where a bodycam's eye notices them) with fewer cascades; on Low there are none.
+                if (quality == DogCamQuality.Low) { QualitySettings.shadows = ShadowQuality.Disable; QualitySettings.lodBias = lodBias * .5f; QualitySettings.pixelLightCount = Mathf.Min(pixelLights, 2); }
+                else
+                {
+                    bool high = quality == DogCamQuality.High;
+                    QualitySettings.shadowDistance = Mathf.Min(shadowDistance, high ? 35 : 20);
+                    QualitySettings.shadowCascades = Mathf.Min(cascades, high ? 2 : 1);
+                    QualitySettings.lodBias = lodBias;
+                    QualitySettings.pixelLightCount = Mathf.Min(pixelLights, high ? 6 : 3);
+                }
+                cam.farClipPlane = quality == DogCamQuality.High ? 200 : quality == DogCamQuality.Medium ? 130 : 90;
+                Grade(main);
+                Mirror();
+                if (quality != DogCamQuality.Low && Plugin.DogCamGrass.Value) Grass();
+                Sky(true);
+                Application.logMessageReceived += Watch;
+                cam.Render();
             }
-            cam.farClipPlane = quality == DogCamQuality.High ? 200 : quality == DogCamQuality.Medium ? 130 : 90;
-            Grade(main);
-            Mirror();
-            if (quality != DogCamQuality.Low && Plugin.DogCamGrass.Value) Grass();
-            Sky(true);
-            Application.logMessageReceived += Watch;
-            try { cam.Render(); }
             finally
             {
                 Application.logMessageReceived -= Watch;
@@ -319,20 +324,23 @@ namespace K9Companion
         private TOD_Sky sky;
         private bool skySearched;
         private Vector3 domeScale, domePosition;
+        private bool domeMoved;
         private void Sky(bool on)
         {
             try
             {
+                if (!on && !domeMoved) return;
                 if (!skySearched) { skySearched = true; sky = UnityEngine.Object.FindObjectOfType<TOD_Sky>(); }
                 Transform dome = sky != null && sky.Initialized ? sky.Components?.DomeTransform : null;
-                if (dome == null) return;
+                if (dome == null) { domeMoved = false; return; }
                 if (on)
                 {
                     domeScale = dome.localScale; domePosition = dome.position;
                     dome.localScale = Vector3.one * (.95f * cam.farClipPlane);
                     dome.position = cam.transform.position;
+                    domeMoved = true;
                 }
-                else { dome.localScale = domeScale; dome.position = domePosition; }
+                else { domeMoved = false; dome.localScale = domeScale; dome.position = domePosition; }
             }
             catch (Exception e) { sky = null; Plugin.Log.LogWarning("Dog camera: the game's sky couldn't be shown in the feed: " + e.Message); }
         }

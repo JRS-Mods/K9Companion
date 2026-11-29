@@ -662,7 +662,6 @@ namespace K9Companion
         private static AreaPanel barEntry;
         private static Sprite sprite;
         private static bool firstPerson = true, failed;
-        private static float nextLook;
         private static Transform kennelHome;
 
         internal static void Patch(Harmony harmony)
@@ -714,7 +713,7 @@ namespace K9Companion
             kennelHome = kennel;
             try
             {
-                if (screen == null && Time.unscaledTime >= nextLook) { nextLook = Time.unscaledTime + 1; screen = UnityEngine.Object.FindObjectOfType<HideoutScreenRear>(true); }
+                screen = HideoutScreenHook.Screen;
                 if (screen == null || !screen.isActiveAndEnabled) return;
                 if (panel == null && !Create()) return;
                 Bar(level);
@@ -742,7 +741,7 @@ namespace K9Companion
         /// <summary>The kennel's own screen (its levels), as clicking its icon opens it; false if the hideout's screen isn't up.</summary>
         internal static bool OpenScreen()
         {
-            if (screen == null) screen = UnityEngine.Object.FindObjectOfType<HideoutScreenRear>();
+            if (screen == null) screen = HideoutScreenHook.Screen;
             var rest = screen == null ? null : (Panels.GetValue(screen) as List<AreaWorldPanel>)?.FirstOrDefault(p => p != null && p.Data?.Template?.Type == EAreaType.RestSpace);
             if (rest == null) return false;
             KennelUi.OpenKennel(screen._hideoutScreenOverlay, rest.Data);
@@ -880,6 +879,9 @@ namespace K9Companion
         {
             if (sources.TryGetValue(mesh, out var found) && found != null) return found;
             if (scannedFrame == Time.frameCount) return null;
+            // Not found in this visit's search (the others it found are still there): it isn't in this hideout, and every
+            // kennel piece asking for it again searched the whole scene again, a stall each time.
+            if (!sources.ContainsKey(mesh) && sources.Values.Any(f => f != null)) return null;
             // A new hideout visit (or the first): look through the scene's meshes once.
             scannedFrame = Time.frameCount;
             sources.Clear();
@@ -1169,6 +1171,8 @@ namespace K9Companion
         internal static void Unmovable(GameObject icon, string reason)
         {
             if (failed || !Present || icon == null || refused.Contains(icon)) return;
+            // Icons of earlier hideout visits are gone: not kept for the rest of the session.
+            refused.RemoveWhere(g => g == null);
             try { Refuse(icon, reason); refused.Add(icon); }
             catch (Exception e) { failed = true; Plugin.Log.LogWarning("The kennel's icon couldn't be kept from moving the Rest Space (update Hideout Extensions): " + e.Message); }
         }

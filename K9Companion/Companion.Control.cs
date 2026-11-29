@@ -34,6 +34,7 @@ namespace K9Companion
         private ExfiltrationPoint extractAt;
         private float nextExtractCheck;
         private string controlHint;
+        private GUIContent controlHintShown;
 
         /// <summary>You're dead and playing as the dog.</summary>
         internal static bool Controlling => Raid != null && Raid.controlled;
@@ -464,7 +465,9 @@ namespace K9Companion
         private void OnControlGUI()
         {
             if (!controlled || controlEnding) return;
-            var content = new GUIContent(controlHint);
+            // Made once per hint, not on every GUI event.
+            if (controlHintShown == null || controlHintShown.text != controlHint) controlHintShown = new GUIContent(controlHint);
+            GUIContent content = controlHintShown;
             Vector2 size = GUI.skin.box.CalcSize(content);
             GUI.Box(new Rect((Screen.width - size.x - 24) / 2, Screen.height * .04f, size.x + 24, size.y + 8), content);
         }

@@ -352,6 +352,8 @@ namespace K9Companion
         private GameObject hover;
         private RectTransform dogView;
         private CanvasGroup characterFade;
+        private PartyInfoPanel party;
+        private Action<RaidPlayer> playerClicked;
 
         internal static void Create(MatchmakerTimeHasCome screen, Profile profile)
         {
@@ -402,8 +404,11 @@ namespace K9Companion
                 if (handler is IPointerClickHandler || handler is IPointerDownHandler || handler is IPointerUpHandler) DestroyImmediate(handler);
             }
             if (copy.GetComponent<Graphic>() == null) copy.AddComponent<Image>().color = new Color(0, 0, 0, .001f);
-            // Clicking any player's line (or eye) puts that player back in the big picture.
-            party.OnPlayerClick += _ => { if (row != null) row.ShowDog(false); };
+            // Clicking any player's line (or eye) puts that player back in the big picture. Taken off with the row: the
+            // panel outlives it, and gathered one more each raid.
+            row.party = party;
+            row.playerClicked = _ => { if (row != null) row.ShowDog(false); };
+            party.OnPlayerClick += row.playerClicked;
         }
 
         public void OnPointerClick(PointerEventData data)
@@ -443,6 +448,7 @@ namespace K9Companion
 
         private void OnDestroy()
         {
+            if (party != null && playerClicked != null) party.OnPlayerClick -= playerClicked;
             if (characterFade != null) { characterFade.alpha = 1; characterFade.blocksRaycasts = true; }
             if (dogView != null) Destroy(dogView.gameObject);
         }

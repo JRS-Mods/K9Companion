@@ -61,8 +61,6 @@ namespace K9Companion
         // Where its kennel stands (the hideout's dog, once placed): the other dogs' kennels keep clear of it.
         internal Transform KennelHome => decor?.Home;
         private bool boundHideout, wasShown;
-        private static HideoutScreenRear hideoutScreen;
-        private static float nextScreenLook;
 
         // The hideout is on screen: walking round it, or its overview (where the player is switched off).
         private bool HideoutShown()
@@ -71,10 +69,8 @@ namespace K9Companion
             // In a raid the hideout can't be on screen: no looking (a search of the whole raid scene, over and over, is a
             // stall the hideout dog would cause from the background).
             if (Comfort.Common.Singleton<GameWorld>.Instantiated && !(Comfort.Common.Singleton<GameWorld>.Instance is HideoutGameWorld)) return false;
-            // Found once, switched off or not, and kept: looking only for an active one searched everything loaded every
-            // couple of seconds for as long as you were in the menus.
-            if (hideoutScreen == null && Time.unscaledTime >= nextScreenLook)
-            { nextScreenLook = Time.unscaledTime + 2f; hideoutScreen = FindObjectOfType<HideoutScreenRear>(true); }
+            // Handed over by the game when it shows the hideout: no searching the scene from the menus.
+            HideoutScreenRear hideoutScreen = HideoutScreenHook.Screen;
             return hideoutScreen != null && hideoutScreen.isActiveAndEnabled;
         }
 
@@ -183,6 +179,9 @@ namespace K9Companion
                 return;
             }
 
+            // The command wheel's and the kennel's dog again: a raid dog took it over, and let go of it when the raid ended,
+            // while this one lived on in the background.
+            if (hideout && Current == null) Current = this;
             if (TickCombat(dt, player)) return;
             if (Jumping) { TickJump(dt); return; }
             if (!RenameDialog.IsOpen && !player.IsInventoryOpened && Cursor.lockState == CursorLockMode.Locked) Commands(player, hideout);
@@ -351,7 +350,7 @@ namespace K9Companion
             // Gait and playback come from the distance actually covered, so feet match the ground.
             gait = Locomotion.Pick(s, gait, stalkLow || (crouching && !HasTask), tuning);
             string clip = Locomotion.Clip(gait);
-            model.TickGait(clip, clip + (lean < 0 ? "_L" : "_R"), Mathf.Abs(lean), Locomotion.Playback(gait, s, tuning), dt);
+            model.TickGait(clip, Locomotion.LeanClip(gait, lean < 0), Mathf.Abs(lean), Locomotion.Playback(gait, s, tuning), dt);
         }
 
         private bool TryTurn(Vector3 dir, float threshold)
@@ -644,7 +643,11 @@ namespace K9Companion
         private void Cleanup()
         {
             CleanupFeatures();
-            KennelIcon.Close(); KennelRoom.Restore();
+            KennelIcon.Close();
+            // Only the hideout's dog clears the kennel's room, so only it puts the clutter back: a raid dog's end (its death,
+            // the raid's end) brought the bunk bed and the rest back over the kennel of the hideout dog, which lives on in
+            // the background through the raid.
+            if (boundHideout) KennelRoom.Restore();
             if (dog != null) Destroy(dog);
             model?.Dispose(); model = null; dog = null;
         }
@@ -673,6 +676,9 @@ namespace K9Companion
         private static float Clamp(float v, float min, float max) => Math.Max(min, Math.Min(max, v));
         private static float Or(float v, float fallback) => v > 0 ? v : fallback;
         public static string Clip(Gait g) => Clips[(int)g];
+        // The clip leaning into a turn (left or right), named once rather than put together every frame.
+        private static readonly string[] LeftClips = Array.ConvertAll(Clips, c => c + "_L"), RightClips = Array.ConvertAll(Clips, c => c + "_R");
+        public static string LeanClip(Gait g, bool left) => (left ? LeftClips : RightClips)[(int)g];
         // Ground one cycle of the clip covers, per second of the clip: run and gallop strides carry a little further.
         private static float Ground(Gait g, Tuning t) => Authored(t)[(int)g] * (g >= Gait.Run ? Or(t.Stride, 1) : 1);
         // How quickly the breed steps in each gait, against the clip as made: its natural cadence, the sprint quicker.

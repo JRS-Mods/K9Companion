@@ -923,6 +923,8 @@ namespace K9Companion
     internal static class DogPreload
     {
         private static PreparedDog ready;
+        // The one being made: stopped half way, it's thrown away with what it had (it outlived every scene otherwise).
+        private static PreparedDog making;
         private static Coroutine running;
 
         // Still being made: the raid's dog waits for it rather than loading a second one.
@@ -945,13 +947,15 @@ namespace K9Companion
         {
             if (running != null) Plugin.Runner.StopCoroutine(running);
             running = null;
+            making?.Dispose();
+            making = null;
             ready?.Dispose();
             ready = null;
         }
 
         private static IEnumerator Prepare(string vest, string head, bool camera, string collar)
         {
-            var dog = new PreparedDog();
+            var dog = making = new PreparedDog();
             var steps = new Action[]
             {
                 () =>
@@ -977,11 +981,13 @@ namespace K9Companion
                 {
                     Plugin.Log.LogError("The dog couldn't be made ready for the raid (it's tried again when the raid starts): " + e);
                     dog.Dispose();
+                    if (making == dog) making = null;
                     running = null;
                     yield break;
                 }
                 yield return null;
             }
+            if (making == dog) making = null;
             ready = dog;
             running = null;
             Plugin.Log.LogInfo("The dog is ready for the raid.");

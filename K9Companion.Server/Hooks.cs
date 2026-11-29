@@ -92,8 +92,13 @@ public sealed class GameStartPatch : AbstractPatch
 
     // Before the game's profile check, which drops quests that no longer exist: Dr. Yang's retired quests hand their
     // progress on first (K9Keeper.MigrateQuestline).
+    // Anything going wrong here would fail the game's own start, and the game couldn't be played at all: it stops here.
     [PatchPrefix]
-    public static void Prefix(MongoId sessionId) => K9Files.Alone(() => k9?.BeforeGameStart(sessionId));
+    public static void Prefix(MongoId sessionId)
+    {
+        try { K9Files.Alone(() => k9?.BeforeGameStart(sessionId)); }
+        catch (Exception e) { Console.WriteLine("[K9Companion] Carrying over Dr. Yang's retired quests: " + e); }
+    }
 
     [PatchPostfix]
     public static void Postfix(MongoId sessionId)
@@ -103,8 +108,10 @@ public sealed class GameStartPatch : AbstractPatch
 
     private static void Started(MongoId sessionId)
     {
-        k9?.GameStarted(sessionId);
-        keeper?.GameStarted(sessionId);
+        try { k9?.GameStarted(sessionId); }
+        catch (Exception e) { Console.WriteLine("[K9Companion] Setting up the K9 state: " + e); }
+        try { keeper?.GameStarted(sessionId); }
+        catch (Exception e) { Console.WriteLine("[K9Companion] Setting up the dog's gear: " + e); }
         try { pack?.GameStarted(sessionId); }
         catch (Exception e) { Console.WriteLine("[K9Companion] Setting up the dogs' gear holders: " + e.Message); }
     }

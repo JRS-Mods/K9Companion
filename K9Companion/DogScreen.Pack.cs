@@ -122,6 +122,9 @@ namespace K9Companion
 
         private void PackSays(string text) { if (packStatus != null) packStatus.text = Lang.T(text); }
 
+        // A server's answer can come after the tab was closed (or left for another tab): this panel is gone then.
+        private bool Showing => this != null && open == this;
+
         private void SwitchTo(PackDog dog)
         {
             if (busy || Pack.Switching) { PackSays("One thing at a time."); return; }
@@ -133,7 +136,8 @@ namespace K9Companion
                 if (problem != null && Pack.Active?.Id != dog.Id) { PackSays(problem); return; }
                 if (problem != null) NotificationManagerClass_Show(problem);
                 EFT.Communications.NotificationManager.DisplayMessageNotification(dog.Shown + " is your active dog now: it comes on raids with you.");
-                Reopen(true);
+                // Only if this is still the DOG tab on screen: gone to another tab meanwhile, it came back over that one.
+                if (Showing) Reopen(true);
             });
         }
 
@@ -157,8 +161,9 @@ namespace K9Companion
             Pack.Release(Controller, profile, dog, problem =>
             {
                 busy = false;
-                if (problem != null) { OpenPack(); PackSays(problem); return; }
+                if (problem != null) { if (Showing) { OpenPack(); PackSays(problem); } return; }
                 EFT.Communications.NotificationManager.DisplayMessageNotification(dog.Shown + " has gone back to Dr. Yang.");
+                if (!Showing) return;
                 OpenPack();
                 PackSays(dog.Shown + " has gone back to Dr. Yang. Its breed's papers are on his shelf again.");
             });
@@ -175,6 +180,7 @@ namespace K9Companion
                 busy = false;
                 if (problem != null) { PackSays(problem); return; }
                 EFT.Communications.NotificationManager.DisplayMessageNotification("A young " + breed.Name + " is yours: it lives at its own kennel in your hideout.");
+                if (!Showing) return;
                 OpenPack();
                 PackSays("Welcome home. It's young: it grows with every day you have it and every raid it comes back from. Make it your active dog to take it on raids.");
             });

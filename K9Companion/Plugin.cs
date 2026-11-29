@@ -21,7 +21,7 @@ namespace K9Companion
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "jrs.k9companion";
-        public const string Version = "1.5.1";
+        public const string Version = "1.5.2";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Active, CombatMode, SurvivalNeeds, AutoFeedInHideout, CarryOverInjuries;
         internal static ConfigEntry<DogApproach> ApproachMode;
@@ -236,6 +236,7 @@ namespace K9Companion
             harmony.Patch(AccessTools.Method(typeof(GameWorld), nameof(GameWorld.OnGameStarted)),
                 postfix: new HarmonyMethod(typeof(Plugin), nameof(RaidStarted)));
             // Each feature hooks in on its own, so one that fails to patch can't take the others down with it.
+            PatchFeature("the hideout screen (found without searching the scene)", HideoutScreenHook.Patch);
             PatchFeature("rename dialog", RenameDialog.PatchInput);
             PatchFeature("DOG gesture menu", DogMenu.Patch);
             PatchFeature("dog jacket raid trip", DogBag.Patch);
@@ -372,6 +373,7 @@ namespace K9Companion
         {
             // The raid screens' preview dog isn't needed once a game world (raid or hideout) is up.
             try { DogLobby.Release(); } catch (Exception e) { Log.LogWarning("Dropping the preview dog: " + e.Message); }
+            try { DogThreat.Prune(); } catch (Exception e) { Log.LogWarning("Dropping the last raid's bots: " + e.Message); }
             try
             {
                 // A Fika headless host has no player of its own to follow (other players' dogs still show up through DogNet).

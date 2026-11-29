@@ -216,7 +216,8 @@ namespace K9Companion
             // A command repeated within a few seconds is the same lesson; finds and kills carry their own key.
             string tag = type + ":" + key;
             if (key == null && lastReport.TryGetValue(tag, out float at) && Time.unscaledTime - at < 5) return;
-            lastReport[tag] = Time.unscaledTime;
+            // Only commands are timed: a find's or kill's key is new each time, and kept they piled up all session.
+            if (key == null) lastReport[tag] = Time.unscaledTime;
             string body = new JObject { ["type"] = type, ["key"] = key }.ToString(Newtonsoft.Json.Formatting.None);
             Send(EventRoute, body);
         }

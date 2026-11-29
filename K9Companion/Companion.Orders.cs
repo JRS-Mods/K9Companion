@@ -276,8 +276,11 @@ namespace K9Companion
         {
             // Long dwell times keep variants from restarting every frame.
             int variant = ((int)(elapsed / 22)) % 3;
-            return prefix + "_0" + variant;
+            // Named once per stance (it was a new string every frame the dog stood, sat or lay).
+            if (!idleClips.TryGetValue(prefix, out string[] names)) idleClips[prefix] = names = new[] { prefix + "_00", prefix + "_01", prefix + "_02" };
+            return names[variant];
         }
+        private static readonly Dictionary<string, string[]> idleClips = new Dictionary<string, string[]>();
 
         private void WakeUp()
         {
@@ -430,7 +433,9 @@ namespace K9Companion
             return false;
         }
 
-        private void LateUpdate() { if (dog != null) { decor?.Update(); UpdateHitboxes(); TickBreathing(); if (!IsHideout) TickNet(); } }
+        // Not while the dog is hidden (the hideout's, through a raid): a panting dog's breath was played on a switched-off
+        // source every frame.
+        private void LateUpdate() { if (dog != null && dog.activeInHierarchy) { decor?.Update(); UpdateHitboxes(); TickBreathing(); if (!IsHideout) TickNet(); } }
 
         // Fika: what other players' games need to show this dog.
         private float nextState, nextLooks;
@@ -1239,7 +1244,9 @@ namespace K9Companion
         {
             if (!IsDog(actionId)) return true;
             Companion dog = Companion.Current;
-            if (dog != null) dog.Order(Orders[actionId - Base]);
+            // A problem in the dog's command costs that command, not the game's menu or F-key handling.
+            try { if (dog != null) dog.Order(Orders[actionId - Base]); }
+            catch (Exception e) { Plugin.Log.LogError("Dog command: " + e); }
             return false;
         }
     }

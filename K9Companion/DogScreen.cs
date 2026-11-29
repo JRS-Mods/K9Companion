@@ -622,7 +622,7 @@ namespace K9Companion
             for (int i = 0; i < 4; i++)
             {
                 int slot = i;
-                AddAction(new Vector2(RightX + 10 + i * (button + gap), presetTop - 30), new Vector2(button, 46), () => "PRESET " + (slot + 1), () => PresetName(slot), () => PresetLocked(slot), () => Preset(slot));
+                AddAction(new Vector2(RightX + 10 + i * (button + gap), presetTop - 30), new Vector2(button, 46), () => "PRESET " + (slot + 1), () => presetNames[slot] ?? PresetName(slot), () => PresetLocked(slot), () => Preset(slot));
             }
 
             // What just happened.
@@ -734,6 +734,9 @@ namespace K9Companion
                 if (DogVet.IsKit(i)) kitCount += n;
                 if (DogArmour.RepairMaterials.ContainsKey(id)) repairCount += n;
             }
+            // Each preset's jacket is looked for through the whole stash: with the supplies, once a second, not on every
+            // refresh (four times a second, for each of the four presets).
+            for (int i = 0; i < presetNames.Length; i++) presetNames[i] = PresetName(i);
         }
 
         private string Building(int level)
@@ -928,6 +931,7 @@ namespace K9Companion
         // ---- presets ------------------------------------------------------------------------------------------------
 
         private int PresetSlots => KennelLevel >= 3 ? 4 : KennelLevel >= 2 ? 2 : 0;
+        private readonly string[] presetNames = new string[4];
 
         private string PresetLocked(int slot)
         {
@@ -956,6 +960,7 @@ namespace K9Companion
         // Shift-click, or an empty preset: remember the jacket the dog wears now.
         private void Preset(int slot)
         {
+            nextCount = 0;   // the presets' names are shown again straight after
             CompoundItem worn = DogGear.Worn(profile);
             string id = K9.Presets[slot];
             if (string.IsNullOrEmpty(id) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
@@ -1002,6 +1007,7 @@ namespace K9Companion
                 busy = false;
                 if (!result.Succeed) { Status("The jacket couldn't be moved."); return; }
                 done();
+                nextCount = 0;
                 RefreshKennel();
             });
         }
