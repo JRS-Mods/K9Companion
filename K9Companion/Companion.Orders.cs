@@ -445,18 +445,34 @@ namespace K9Companion
             if (Time.time >= nextLooks)
             {
                 nextLooks = Time.time + 5;
-                DogNet.SendLooks(new DogLooks { Vest = decor?.VestLook, Head = DogGear.RaidHead, Collar = DogGear.RaidCollar, Camera = DogGear.RaidCamera != null, Scale = model?.Size ?? Plugin.Scale.Value, Breed = Shape.Id, Coat = model?.Coat ?? 1 });
+                DogNet.SendLooks(LooksNow());
             }
             bool still = shownSpeed < .05f && !dead;
             if (Time.time < nextState) return;
             nextState = Time.time + (still ? .25f : .08f);
-            DogNet.SendState(new DogState
-            {
-                Position = dog.transform.position, Yaw = yaw, Pitch = bodyPitch, LookYaw = model.LookYaw, LookPitch = model.LookPitch,
-                Clip = (short)DogModel.ClipNumber(model.Current), Layer = (short)DogModel.ClipNumber(model.Layer), LayerWeight = model.LayerWeight, Playback = model.Playback,
-                Starts = (byte)model.Starts, Looping = model.Looping, Walking = model.Walking, Low = Low, Resting = Resting, Targetable = Targetable, Dead = dead
-            });
+            DogNet.SendState(StateNow());
         }
+
+        /// <summary>What another player's game needs to show this dog right now (the owner's left for the sender to fill in).</summary>
+        internal DogState StateNow() => new DogState
+        {
+            Position = dog.transform.position, Yaw = yaw, Pitch = bodyPitch, LookYaw = model.LookYaw, LookPitch = model.LookPitch,
+            Clip = (short)DogModel.ClipNumber(model.Current), Layer = (short)DogModel.ClipNumber(model.Layer), LayerWeight = model.LayerWeight, Playback = model.Playback,
+            Starts = (byte)model.Starts, Looping = model.Looping, Walking = model.Walking, Low = Low, Resting = Resting, Targetable = Targetable, Dead = dead
+        };
+
+        /// <summary>What it wears: in a raid what it came with, in the hideout what's in its DOG tab slots.</summary>
+        internal DogLooks LooksNow() => new DogLooks
+        {
+            Vest = decor?.VestLook,
+            Head = IsHideout ? DogGear.HeadLook(hideoutOwner.Profile) : DogGear.RaidHead,
+            Collar = IsHideout ? DogGear.CollarStyle(K9.SessionProfile) : DogGear.RaidCollar,
+            Camera = IsHideout ? DogGear.CameraLook(hideoutOwner.Profile) != null : DogGear.RaidCamera != null,
+            Scale = model?.Size ?? Plugin.Scale.Value, Breed = Shape.Id, Coat = model?.Coat ?? 1,
+        };
+
+        /// <summary>This is the hideout's dog, on screen there now, with its model in: one another player's game can be shown.</summary>
+        internal bool ShownInHideout => IsHideout && dog != null && dog.activeInHierarchy && model != null && !dead;
         // Only short status messages; the commands live in the game's Y menu under DOG. Along the very bottom of the
         // screen, just right of where Fika writes its version, as wide as the message: bottom left is your stance and
         // stamina, and the middle of the screen is for seeing.

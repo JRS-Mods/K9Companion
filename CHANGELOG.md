@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0
+
+Install over 1.5.2 (client and server). With Fika, everyone updates, as the version is the same throughout.
+
+### Added
+
+- **Your dog in a hideout shared with other players.** A mod that puts several players in one hideout (Tushonka: Hideout Last Stand 1.0.1's Shared Hideout) can now show each player's hideout dog to the others, walking about, resting and wearing what's in its DOG tab, the way another player's dog is shown in a Fika raid. For other mods: `K9CompanionApi.HideoutDog()` gives your dog as the others need it, and `ShowDog` shows theirs.
+
 ## 1.5.2
 
 Install over 1.5.1 (client and server). With Fika, everyone updates, as the version is the same throughout.
