@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0
+## 1.5.3
 
 Install over 1.5.2 (client and server). With Fika, everyone updates, as the version is the same throughout.
 
